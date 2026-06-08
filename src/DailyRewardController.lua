@@ -166,7 +166,7 @@ function DailyRewardController._renderTiles(status)
 				AudioController.Play("UI.Claim")
 				Remotes.ClaimDailyReward:FireServer({ tileIndex = i })
 			end)
-		elseif i == day + 1 then
+		elseif i == day + 1 and (claimed[day] or nextAvailableTime <= now) then
 			tile = itemRewardVisibleTemplate:Clone()
 			tile.SizeConstraint = Enum.SizeConstraint.RelativeYY
 			tile.Size = UDim2.fromScale(0.1, 0.1)
@@ -185,9 +185,19 @@ function DailyRewardController._renderTiles(status)
 				end
 			end)
 			local timeLabel = tileButton:FindFirstChild("TimeLabel")
+			local timeLeft = math.max(0, nextAvailableTime - now)
 			if timeLabel then
-				local timeLeft = math.max(0, nextAvailableTime - now)
 				timeLabel.Text = DailyRewardController._formatCountdown(timeLeft)
+			end
+			if nextAvailableTime > now then
+				cachedNextDay = {
+					timeLeft = timeLeft,
+					timeLabel = timeLabel,
+					pulseTween = nil,
+				}
+				if timeLeft < 60 and timeLeft > 0 and timeLabel then
+					cachedNextDay.pulseTween = DailyRewardController._startTimerPulse(timeLabel)
+				end
 			end
 		else
 			tile = itemRewardUnavailableTemplate:Clone()
@@ -217,6 +227,10 @@ function DailyRewardController.Start()
 			end
 			if cachedNextDay.timeLeft < 60 and not cachedNextDay.pulseTween and cachedNextDay.timeLabel then
 				cachedNextDay.pulseTween = DailyRewardController._startTimerPulse(cachedNextDay.timeLabel)
+			end
+			if cachedNextDay.timeLeft <= 0 then
+				cachedNextDay = nil
+				DailyRewardController._requestStatus()
 			end
 		end
 	end)
